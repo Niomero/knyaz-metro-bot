@@ -1,5 +1,7 @@
 """Knyaz Metro — минимальный Telegram-бот."""
 
+import hashlib
+import logging
 import os
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update, WebAppInfo
@@ -16,6 +18,11 @@ PORT = int(os.environ.get("PORT") or 0)
 EXTERNAL_URL = os.environ.get("WEBHOOK_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")
 # ---------------------------------------------------------------------------
 
+logging.basicConfig(
+    format="%(asctime)s %(name)s %(levelname)s %(message)s", level=logging.INFO
+)
+log = logging.getLogger("knyaz")
+
 START_TEXT = (
     "Knyaz Metro\n\n"
     "Лучший магазин UC в PUBG Mobile.\n\n"
@@ -24,6 +31,7 @@ START_TEXT = (
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    log.info("/start от chat_id=%s", update.effective_chat.id)
     keyboard = InlineKeyboardMarkup(
         [
             [InlineKeyboardButton("🚀 Открыть приложение", web_app=WebAppInfo(WEBAPP_URL))],
@@ -50,14 +58,20 @@ def main() -> None:
 
     # bootstrap_retries=-1 — не падать, если api.telegram.org ответил не сразу.
     if PORT and EXTERNAL_URL:
+        secret = hashlib.sha256(BOT_TOKEN.encode()).hexdigest()
+        webhook_url = f"{EXTERNAL_URL.rstrip('/')}/webhook"
+        log.info("режим webhook: слушаю 0.0.0.0:%s, webhook_url=%s", PORT, webhook_url)
         app.run_webhook(
             listen="0.0.0.0",
             port=PORT,
-            url_path=BOT_TOKEN,
-            webhook_url=f"{EXTERNAL_URL.rstrip('/')}/{BOT_TOKEN}",
+            url_path="webhook",
+            webhook_url=webhook_url,
+            secret_token=secret,
+            drop_pending_updates=True,
             bootstrap_retries=-1,
         )
     else:
+        log.info("режим long polling (PORT=%s, EXTERNAL_URL=%r)", PORT, EXTERNAL_URL)
         app.run_polling(bootstrap_retries=-1)
 
 
