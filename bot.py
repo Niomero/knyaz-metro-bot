@@ -37,18 +37,28 @@ def main() -> None:
     if not BOT_TOKEN:
         raise SystemExit("BOT_TOKEN не задан")
 
-    app = Application.builder().token(BOT_TOKEN).build()
+    app = (
+        Application.builder()
+        .token(BOT_TOKEN)
+        .connect_timeout(30)
+        .read_timeout(30)
+        .write_timeout(30)
+        .pool_timeout(30)
+        .build()
+    )
     app.add_handler(CommandHandler("start", start))
 
+    # bootstrap_retries=-1 — не падать, если api.telegram.org ответил не сразу.
     if PORT and EXTERNAL_URL:
         app.run_webhook(
             listen="0.0.0.0",
             port=PORT,
             url_path=BOT_TOKEN,
             webhook_url=f"{EXTERNAL_URL.rstrip('/')}/{BOT_TOKEN}",
+            bootstrap_retries=-1,
         )
     else:
-        app.run_polling()
+        app.run_polling(bootstrap_retries=-1)
 
 
 if __name__ == "__main__":
