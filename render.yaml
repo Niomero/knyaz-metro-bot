@@ -1,8 +1,11 @@
 services:
-  - type: worker
+  # Free-плану Render доступен только Web Service, поэтому бот работает
+  # через webhook. Для Background Worker замените type на "worker",
+  # plan на "starter" и удалите healthCheckPath.
+  - type: web
     name: knyaz-metro-bot
     runtime: python
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: python bot.py
     envVars:

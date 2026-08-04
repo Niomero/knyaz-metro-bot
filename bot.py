@@ -9,6 +9,11 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://example.com")
 CHANNEL_URL = os.environ.get("CHANNEL_URL", "https://t.me/NeverProjects")
+
+# Если заданы PORT и внешний URL (Render задаёт их сам) — работаем через
+# webhook, иначе через long polling.
+PORT = int(os.environ.get("PORT") or 0)
+EXTERNAL_URL = os.environ.get("WEBHOOK_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")
 # ---------------------------------------------------------------------------
 
 START_TEXT = (
@@ -34,7 +39,16 @@ def main() -> None:
 
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
-    app.run_polling()
+
+    if PORT and EXTERNAL_URL:
+        app.run_webhook(
+            listen="0.0.0.0",
+            port=PORT,
+            url_path=BOT_TOKEN,
+            webhook_url=f"{EXTERNAL_URL.rstrip('/')}/{BOT_TOKEN}",
+        )
+    else:
+        app.run_polling()
 
 
 if __name__ == "__main__":
