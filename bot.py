@@ -21,6 +21,8 @@ EXTERNAL_URL = os.environ.get("WEBHOOK_URL") or os.environ.get("RENDER_EXTERNAL_
 logging.basicConfig(
     format="%(asctime)s %(name)s %(levelname)s %(message)s", level=logging.INFO
 )
+# httpx на INFO печатает полные URL запросов вместе с токеном бота.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("knyaz")
 
 START_TEXT = (
