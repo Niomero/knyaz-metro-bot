@@ -113,8 +113,11 @@ async def create_topup_invoice(
     )
 
 
-async def set_webhook(url: str) -> None:
-    await _call("setWebhook", {"url": url})
+async def get_invoice(invoice_id: str) -> dict | None:
+    invoices = await _call(
+        "getInvoices", {"invoice_ids": str(invoice_id), "count": 1}
+    )
+    return invoices[0] if invoices else None
 
 
 def verify_webhook(body: bytes, signature: str | None) -> bool:

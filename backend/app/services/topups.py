@@ -89,6 +89,22 @@ async def create(
     return fresh or topup
 
 
+async def reconcile_crypto(
+    session: AsyncSession, topup: BalanceTopUp
+) -> BalanceTopUp:
+    if (
+        topup.method is not PaymentMethod.crypto
+        or topup.status is not PaymentStatus.pending
+        or not topup.external_id
+        or not cryptobot.configured()
+    ):
+        return topup
+    invoice = await cryptobot.get_invoice(topup.external_id)
+    if invoice and invoice.get("status") == "paid":
+        return await mark_paid(session, topup.id, raw=invoice) or topup
+    return topup
+
+
 async def mark_paid(
     session: AsyncSession,
     topup_id: int,

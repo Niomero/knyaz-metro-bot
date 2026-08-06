@@ -45,6 +45,8 @@ async def topup_history(
 @router.get("/topups/{topup_id}", response_model=BalanceTopUpOut)
 async def topup_status(topup_id: int, session: SessionDep, user: CurrentUser) -> BalanceTopUpOut:
     item = await topups.get_by_id(session, topup_id)
+    if item is not None:
+        item = await topups.reconcile_crypto(session, item)
     if item is None or item.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Пополнение не найдено")
     return BalanceTopUpOut.model_validate(item)
