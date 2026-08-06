@@ -10,16 +10,7 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    // Крупные вендоры отдельным чанком: lottie-web весит больше самого приложения.
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom'],
-          motion: ['framer-motion'],
-          lottie: ['lottie-web'],
-        },
-      },
-    },
+    // Keep the build compatible with Vite 8's Rolldown-based bundler.
   },
   server: {
     port: 5173,
