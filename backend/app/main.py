@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from telegram import BotCommand, MenuButtonWebApp, Update, WebAppInfo
 
+from .catalog import EMOJI
 from .config import settings
 from .db import engine
 from .routers import admin, emoji, orders, payments, profile, session as session_router
@@ -98,7 +99,7 @@ async def lifespan(app: FastAPI):
 
 async def _prefetch_emoji() -> None:
     try:
-        await emoji_service.prefetch()
+        await emoji_service.prefetch(list(EMOJI.values()))
     except Exception as exc:  # noqa: BLE001
         log.warning("прогрев custom emoji не удался: %s", exc)
 
