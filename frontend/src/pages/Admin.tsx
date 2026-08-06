@@ -1,6 +1,7 @@
 /** Админ-панель: контроль заказов, выручки и операционной нагрузки. */
 
 import { useCallback, useEffect, useState } from 'react'
+import { AdminBalanceCard } from '@/components/AdminBalanceCard'
 import { EmptyState } from '@/components/EmptyState'
 import { SearchField, StatusFilter } from '@/components/Filters'
 import { OrderCard } from '@/components/OrderCard'
@@ -105,6 +106,8 @@ export function Admin() {
           <Emoji role="chart" size={22} />
         </span>
       </header>
+
+      <AdminBalanceCard />
 
       {loading && !stats ? (
         <StatSkeletonGrid count={4} />

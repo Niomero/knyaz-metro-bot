@@ -1,4 +1,4 @@
-"""Модели БД: users, orders, payments, balance_topups, admins, statistics."""
+"""Модели БД: users, orders, payments, balance_topups, balance_adjustments, admins, statistics."""
 
 from __future__ import annotations
 
@@ -196,6 +196,25 @@ class BalanceTopUp(Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User] = relationship(back_populates="balance_topups", lazy="joined")
+
+
+class BalanceAdjustment(Base):
+    """Аудит ручных зачислений, выполненных администратором."""
+
+    __tablename__ = "balance_adjustments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    admin_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), index=True)
+    amount_rub: Mapped[Decimal] = mapped_column(MONEY)
+    balance_before: Mapped[Decimal] = mapped_column(MONEY)
+    balance_after: Mapped[Decimal] = mapped_column(MONEY)
+    reason: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class Admin(Base):

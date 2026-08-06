@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from ..catalog import EMOJI
 from ..config import settings
-from ..models import Order, OrderStatus, PaymentMethod
+from ..models import BalanceAdjustment, Order, OrderStatus, PaymentMethod, User
 from . import telegram
 
 log = logging.getLogger(__name__)
@@ -157,3 +157,27 @@ async def notify_user_status(order: Order) -> None:
         ]
     )
     await telegram.send_message(order.user_id, text)
+
+
+async def notify_balance_adjustment(
+    user: User, admin: User, adjustment: BalanceAdjustment
+) -> None:
+    """Уведомляет закрытый чат о ручном пополнении администратором."""
+    username = f"@{user.username}" if user.username else "—"
+    admin_name = f"@{admin.username}" if admin.username else str(admin.id)
+    text = "\n".join(
+        [
+            f"{_tg_emoji('wallet', '💳')} <b>РУЧНОЕ ПОПОЛНЕНИЕ БАЛАНСА</b>",
+            "",
+            f'{_tg_emoji("profile", "👤")} Пользователь: <a href="tg://user?id={user.id}">{_e(username)}</a>',
+            f"├ Telegram ID: <code>{user.id}</code>",
+            f"├ Было: <b>{adjustment.balance_before:,.2f} ₽</b>".replace(",", " "),
+            f"└ Зачислено: <b>+{adjustment.amount_rub:,.2f} ₽</b>".replace(",", " "),
+            "",
+            f"{_tg_emoji('crown', '🛡')} Администратор: {_e(admin_name)} · <code>{admin.id}</code>",
+            f"{_tg_emoji('history', '🕒')} Время: {_when(adjustment.created_at)}",
+            f"💬 Причина: {_e(adjustment.reason)}",
+            f"{_tg_emoji('check', '🔖')} Операция: <code>#{adjustment.id}</code>",
+        ]
+    )
+    await _post(text)

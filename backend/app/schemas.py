@@ -51,6 +51,42 @@ class SessionOut(BaseModel):
     emoji: dict[str, str]
 
 
+class AdminUserOut(ORMModel):
+    id: int
+    username: str | None
+    first_name: str | None
+    last_name: str | None
+    photo_url: str | None
+    status: AccountStatus
+    balance: Decimal
+    created_at: datetime
+
+
+class BalanceAdjustmentCreate(BaseModel):
+    user_id: int = Field(gt=0)
+    amount_rub: Decimal = Field(gt=0, le=1_000_000)
+    reason: str | None = Field(default=None, max_length=255)
+
+    @field_validator("amount_rub")
+    @classmethod
+    def _adjustment_precision(cls, v: Decimal) -> Decimal:
+        value = Decimal(v).quantize(Decimal("0.01"))
+        if value != v:
+            raise ValueError("Сумма должна быть указана с точностью до копеек")
+        return value
+
+
+class AdminBalanceAdjustmentOut(ORMModel):
+    id: int
+    user_id: int
+    admin_id: int
+    amount_rub: Decimal
+    balance_before: Decimal
+    balance_after: Decimal
+    reason: str | None
+    created_at: datetime
+
+
 class ProfileStats(BaseModel):
     orders_total: int
     orders_completed: int

@@ -92,6 +92,28 @@ export interface OrderList {
   total: number
 }
 
+export interface AdminUser {
+  id: number
+  username: string | null
+  first_name: string | null
+  last_name: string | null
+  photo_url: string | null
+  status: 'active' | 'blocked'
+  balance: string
+  created_at: string
+}
+
+export interface AdminBalanceAdjustment {
+  id: number
+  user_id: number
+  admin_id: number
+  amount_rub: string
+  balance_before: string
+  balance_after: string
+  reason: string | null
+  created_at: string
+}
+
 export interface ProfileStats {
   orders_total: number
   orders_completed: number
@@ -235,6 +257,15 @@ export const api = {
     request<TopUpInvoice>('/balance/topups', { method: 'POST', body: JSON.stringify(payload) }),
 
   topupStatus: (id: number) => request<BalanceTopUp>('/balance/topups/' + id),
+
+  adminUsers: (query: { search?: string; limit?: number }) =>
+    request<AdminUser[]>('/admin/users', { query }),
+
+  adminBalance: (payload: { user_id: number; amount_rub: number; reason?: string | null }) =>
+    request<AdminBalanceAdjustment>('/admin/balance-adjustments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   adminStats: (days = 14) => request<AdminStats>('/admin/stats', { query: { days } }),
 

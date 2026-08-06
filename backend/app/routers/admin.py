@@ -10,16 +10,55 @@ from sqlalchemy import String, cast, func, or_, select
 from ..deps import AdminUser, SessionDep
 from ..models import Order, OrderStatus, User
 from ..schemas import (
+    AdminBalanceAdjustmentOut,
     AdminStatsOut,
+    AdminUserOut,
+    BalanceAdjustmentCreate,
     AdminTotals,
     DayPoint,
     OrderListOut,
     OrderOut,
     StatusUpdate,
 )
-from ..services import orders as orders_service, stats as stats_service
+from ..services import balance as balance_service, notify, orders as orders_service, stats as stats_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("/users", response_model=list[AdminUserOut], summary="Поиск пользователей")
+async def admin_users(
+    session: SessionDep,
+    admin: AdminUser,
+    search: Annotated[str | None, Query(max_length=64)] = None,
+    limit: Annotated[int, Query(ge=1, le=20)] = 8,
+) -> list[AdminUserOut]:
+    users = await balance_service.search_users(session, search, limit)
+    return [AdminUserOut.model_validate(user) for user in users]
+
+
+@router.post(
+    "/balance-adjustments",
+    response_model=AdminBalanceAdjustmentOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Пополнить баланс пользователя",
+)
+async def admin_balance_adjustment(
+    payload: BalanceAdjustmentCreate,
+    session: SessionDep,
+    admin: AdminUser,
+) -> AdminBalanceAdjustmentOut:
+    result = await balance_service.credit_user(
+        session,
+        user_id=payload.user_id,
+        admin_id=admin.id,
+        amount_rub=payload.amount_rub,
+        reason=payload.reason,
+    )
+    if result is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Пользователь не найден")
+    user, adjustment = result
+    orders_service.spawn(notify.notify_balance_adjustment(user, admin, adjustment))
+    return AdminBalanceAdjustmentOut.model_validate(adjustment)
 
 
 @router.get("/stats", response_model=AdminStatsOut, summary="Статистика магазина")
