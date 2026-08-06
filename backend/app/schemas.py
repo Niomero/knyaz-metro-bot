@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .models import AccountStatus, AdminRole, OrderStatus, PaymentMethod, PaymentStatus
+from .models import AccountStatus, AdminRole, BalanceTopUp, OrderStatus, PaymentMethod, PaymentStatus
 
 
 class ORMModel(BaseModel):
@@ -59,6 +59,41 @@ class ProfileStats(BaseModel):
     spent_total: Decimal
 
 
+class BalanceTopUpOut(ORMModel):
+    id: int
+    method: PaymentMethod
+    status: PaymentStatus
+    amount: Decimal
+    currency: str
+    amount_rub: Decimal
+    invoice_url: str | None
+    created_at: datetime
+    paid_at: datetime | None
+
+
+class TopUpCreate(BaseModel):
+    amount_rub: Decimal = Field(ge=100, le=1_000_000)
+    method: PaymentMethod
+
+    @field_validator("amount_rub")
+    @classmethod
+    def _money_precision(cls, v: Decimal) -> Decimal:
+        value = Decimal(v).quantize(Decimal("0.01"))
+        if value != v:
+            raise ValueError("Сумма должна быть указана с точностью до копеек")
+        return value
+
+
+class TopUpInvoiceOut(BaseModel):
+    id: int
+    method: PaymentMethod
+    amount: Decimal
+    currency: str
+    amount_rub: Decimal
+    invoice_url: str | None
+    open_with: str
+
+
 class ProfileOut(BaseModel):
     user: UserOut
     stats: ProfileStats
@@ -66,6 +101,7 @@ class ProfileOut(BaseModel):
     role: AdminRole | None = None
     # Прибыль магазина показывается только администраторам.
     shop_profit: Decimal | None = None
+    topups: list[BalanceTopUpOut] = []
 
 
 class PaymentOut(ORMModel):

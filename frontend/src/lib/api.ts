@@ -100,12 +100,35 @@ export interface ProfileStats {
   spent_total: string
 }
 
+export interface BalanceTopUp {
+  id: number
+  method: PaymentMethod
+  status: PaymentState
+  amount: string
+  currency: string
+  amount_rub: string
+  invoice_url: string | null
+  created_at: string
+  paid_at: string | null
+}
+
 export interface Profile {
   user: User
   stats: ProfileStats
   is_admin: boolean
   role: AdminRole | null
   shop_profit: string | null
+  topups: BalanceTopUp[]
+}
+
+export interface TopUpInvoice {
+  id: number
+  method: PaymentMethod
+  amount: string
+  currency: string
+  amount_rub: string
+  invoice_url: string | null
+  open_with: "telegram-invoice" | "external-link"
 }
 
 export interface Invoice {
@@ -207,6 +230,11 @@ export const api = {
 
   createPayment: (payload: { order_no: string; method: PaymentMethod }) =>
     request<Invoice>('/payments', { method: 'POST', body: JSON.stringify(payload) }),
+
+  createTopUp: (payload: { amount_rub: number; method: PaymentMethod }) =>
+    request<TopUpInvoice>('/balance/topups', { method: 'POST', body: JSON.stringify(payload) }),
+
+  topupStatus: (id: number) => request<BalanceTopUp>('/balance/topups/' + id),
 
   adminStats: (days = 14) => request<AdminStats>('/admin/stats', { query: { days } }),
 

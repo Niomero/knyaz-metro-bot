@@ -87,6 +87,36 @@ async def create_invoice(session: AsyncSession, order: Order) -> Payment:
     return payment
 
 
+async def create_topup_invoice(
+    *, amount_rub: Decimal, payload: str
+) -> tuple[Decimal, str, str | None, str | None, dict]:
+    asset = settings.cryptobot_asset
+    amount = amount_for(amount_rub)
+    result = await _call(
+        "createInvoice",
+        {
+            "asset": asset,
+            "amount": str(amount),
+            "description": f"Knyaz Metro · пополнение баланса на {amount_rub:.2f} ₽",
+            "payload": payload,
+            "allow_comments": False,
+            "allow_anonymous": False,
+            "expires_in": 3600,
+        },
+    )
+    return (
+        amount,
+        asset,
+        result.get("bot_invoice_url") or result.get("pay_url"),
+        str(result.get("invoice_id")) if result.get("invoice_id") is not None else None,
+        result,
+    )
+
+
+async def set_webhook(url: str) -> None:
+    await _call("setWebhook", {"url": url})
+
+
 def verify_webhook(body: bytes, signature: str | None) -> bool:
     """Подпись вебхука: HMAC-SHA256(body, key=SHA256(api_token))."""
     if not signature or not configured():

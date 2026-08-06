@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { Pressable } from '@/components/Pressable'
 import { StatSkeletonGrid } from '@/components/Skeleton'
 import { StatTile } from '@/components/StatTile'
+import { TopUpSheet } from '@/components/TopUpSheet'
 import { useToast } from '@/components/Toast'
 import { Emoji } from '@/lib/emoji'
 import { api, type Profile as ProfileData } from '@/lib/api'
@@ -21,6 +22,7 @@ export function Profile() {
   const navigate = useNavigate()
   const [data, setData] = useState<ProfileData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [topUpOpen, setTopUpOpen] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -136,6 +138,40 @@ export function Profile() {
               accent
             />
           )}
+          <Pressable
+            onClick={() => setTopUpOpen(true)}
+            className="accent-gradient flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-white shadow-xl shadow-blood-700/25"
+          >
+            <Emoji role="wallet" size={22} />
+            <span className="flex-1">
+              <span className="block text-[14px] font-semibold">Пополнить баланс</span>
+              <span className="mt-0.5 block text-[11px] text-white/70">Telegram Stars или CryptoBot</span>
+            </span>
+            <span className="text-[17px] text-white/70">›</span>
+          </Pressable>
+
+          {data?.topups?.length ? (
+            <section className="glass rounded-card space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[15px] font-semibold">Пополнения</h2>
+                <Emoji role="wallet" size={18} />
+              </div>
+              <div className="space-y-2">
+                {data.topups.slice(0, 5).map((item) => (
+                  <div key={item.id} className="flex items-center justify-between gap-3 border-b border-hair pb-2 last:border-0 last:pb-0">
+                    <div>
+                      <p className="text-[13px] font-medium">{moneyExact(item.amount_rub)}</p>
+                      <p className="mt-0.5 text-[11px] text-faint">{item.method === 'stars' ? 'Telegram Stars' : 'CryptoBot'}</p>
+                    </div>
+                    <span className={item.status === 'paid' ? 'text-[11px] text-emerald-300' : item.status === 'pending' ? 'text-[11px] text-amber-200' : 'text-[11px] text-faint'}>
+                      {item.status === 'paid' ? 'Зачислено' : item.status === 'pending' ? 'Ожидает оплаты' : item.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           <div className="space-y-2.5">
             <Pressable
               onClick={() => navigate('/orders')}
@@ -146,7 +182,7 @@ export function Profile() {
               <span className="text-[17px] text-faint">›</span>
             </Pressable>
 
-            {data?.is_admin && (
+            {(data?.is_admin || session?.is_admin) && (
               <Pressable
                 onClick={() => navigate('/admin')}
                 className="glass flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left"
@@ -174,6 +210,13 @@ export function Profile() {
           </p>
         </>
       )}
+      <TopUpSheet
+        open={topUpOpen}
+        onClose={() => setTopUpOpen(false)}
+        onPaid={() => {
+          void api.profile().then(setData)
+        }}
+      />
     </div>
   )
 }

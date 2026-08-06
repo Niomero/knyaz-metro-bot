@@ -8,9 +8,9 @@ from fastapi import APIRouter
 from sqlalchemy import func, select
 
 from ..deps import CurrentUser, SessionDep, role_of
-from ..models import Order, OrderStatus
-from ..schemas import ProfileOut, ProfileStats, UserOut
-from ..services import stats as stats_service
+from ..models import BalanceTopUp, Order, OrderStatus
+from ..schemas import BalanceTopUpOut, ProfileOut, ProfileStats, UserOut
+from ..services import stats as stats_service, topups
 
 router = APIRouter(tags=["profile"])
 
@@ -43,6 +43,8 @@ async def profile(session: SessionDep, user: CurrentUser) -> ProfileOut:
         totals = await stats_service.admin_totals(session)
         shop_profit = totals["profit_rub"]
 
+    recent_topups = await topups.list_for_user(session, user.id, limit=10)
+
     return ProfileOut(
         user=UserOut.model_validate(user),
         stats=ProfileStats(
@@ -55,4 +57,5 @@ async def profile(session: SessionDep, user: CurrentUser) -> ProfileOut:
         is_admin=role is not None,
         role=role,
         shop_profit=shop_profit,
+        topups=[BalanceTopUpOut.model_validate(item) for item in recent_topups],
     )

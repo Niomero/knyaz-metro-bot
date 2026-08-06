@@ -18,8 +18,8 @@ from telegram import BotCommand, MenuButtonWebApp, Update, WebAppInfo
 from .catalog import EMOJI
 from .config import settings
 from .db import engine
-from .routers import admin, emoji, orders, payments, profile, session as session_router
-from .services import emoji as emoji_service, telegram as tg
+from .routers import admin, balance, emoji, orders, payments, profile, session as session_router
+from .services import cryptobot, emoji as emoji_service, telegram as tg
 
 logging.basicConfig(
     format="%(asctime)s %(name)s %(levelname)s %(message)s", level=logging.INFO
@@ -81,6 +81,13 @@ async def lifespan(app: FastAPI):
         else:
             log.warning("публичный URL неизвестен — вебхук не установлен")
 
+        if settings.cryptobot_token and public:
+            try:
+                await cryptobot.set_webhook(f"{public}/api/payments/cryptobot/webhook")
+                log.info("CryptoBot webhook установлен")
+            except Exception as exc:  # noqa: BLE001
+                log.warning("не удалось установить CryptoBot webhook: %s", exc)
+
         # Прогреваем кэш custom emoji, чтобы первый экран не ждал Telegram.
         asyncio.create_task(_prefetch_emoji())
     else:
@@ -129,6 +136,7 @@ api.include_router(orders.router)
 api.include_router(payments.router)
 api.include_router(profile.router)
 api.include_router(admin.router)
+api.include_router(balance.router)
 api.include_router(emoji.router)
 
 

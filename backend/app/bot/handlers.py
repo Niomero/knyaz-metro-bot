@@ -25,7 +25,7 @@ from telegram.ext import (
 from ..config import settings
 from ..db import SessionLocal
 from ..models import OrderStatus, Payment, PaymentMethod, PaymentStatus
-from ..services import orders as orders_service, stars
+from ..services import orders as orders_service, stars, topups
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +68,16 @@ async def precheckout(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     if query is None:
         return
 
+    topup_id = topups.topup_id_from_payload(query.invoice_payload)
+    if topup_id is not None:
+        async with SessionLocal() as session:
+            topup = await topups.get_by_id(session, topup_id)
+            if topup is None or topup.status is not PaymentStatus.pending:
+                await query.answer(ok=False, error_message="Пополнение уже закрыто")
+            else:
+                await query.answer(ok=True)
+        return
+
     order_no = stars.order_no_from_payload(query.invoice_payload or "")
     if order_no is None:
         await query.answer(ok=False, error_message="Некорректный счёт")
@@ -90,6 +100,23 @@ async def successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE)
     message = update.message
     payment_info = message.successful_payment if message is not None else None
     if payment_info is None:
+        return
+
+    topup_id = topups.topup_id_from_payload(payment_info.invoice_payload)
+    if topup_id is not None:
+        async with SessionLocal() as session:
+            await topups.mark_paid(
+                session,
+                topup_id,
+                raw={
+                    "telegram_payment_charge_id": payment_info.telegram_payment_charge_id,
+                    "provider_payment_charge_id": payment_info.provider_payment_charge_id,
+                    "total_amount": payment_info.total_amount,
+                    "currency": payment_info.currency,
+                },
+            )
+        if message is not None:
+            await message.reply_text("✅ Баланс пополнен. Средства доступны в профиле.")
         return
 
     order_no = stars.order_no_from_payload(payment_info.invoice_payload or "")

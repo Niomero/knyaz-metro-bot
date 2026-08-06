@@ -8,9 +8,9 @@ from fastapi import APIRouter, Header, HTTPException, Request, status
 from sqlalchemy import select
 
 from ..deps import CurrentUser, SessionDep
-from ..models import Order, OrderStatus, Payment, PaymentMethod, PaymentStatus
+from ..models import BalanceTopUp, Order, OrderStatus, Payment, PaymentMethod, PaymentStatus
 from ..schemas import PaymentCreate, PaymentInvoiceOut
-from ..services import cryptobot, orders as orders_service, stars
+from ..services import cryptobot, orders as orders_service, stars, topups
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/payments", tags=["payments"])
@@ -80,6 +80,18 @@ async def cryptobot_webhook(
 
     invoice = data.get("payload") or {}
     invoice_id = str(invoice.get("invoice_id") or "")
+    topup = (
+        await session.execute(
+            select(BalanceTopUp).where(
+                BalanceTopUp.external_id == invoice_id,
+                BalanceTopUp.method == PaymentMethod.crypto,
+            )
+        )
+    ).scalar_one_or_none()
+    if topup is not None:
+        await topups.mark_paid(session, topup.id, raw=invoice)
+        return {"ok": True, "topup_id": topup.id}
+
     payment = (
         await session.execute(
             select(Payment).where(

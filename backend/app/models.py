@@ -1,4 +1,4 @@
-"""Модели БД: users, orders, payments, admins, statistics."""
+"""Модели БД: users, orders, payments, balance_topups, admins, statistics."""
 
 from __future__ import annotations
 
@@ -89,6 +89,9 @@ class User(Base):
     )
 
     orders: Mapped[list["Order"]] = relationship(back_populates="user", lazy="selectin")
+    balance_topups: Mapped[list["BalanceTopUp"]] = relationship(
+        back_populates="user", lazy="selectin", cascade="all, delete-orphan"
+    )
     admin: Mapped["Admin | None"] = relationship(back_populates="user", lazy="selectin")
 
 
@@ -164,6 +167,35 @@ class Payment(Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     order: Mapped[Order] = relationship(back_populates="payments", lazy="joined")
+
+
+class BalanceTopUp(Base):
+    __tablename__ = "balance_topups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    method: Mapped[PaymentMethod] = mapped_column(_enum(PaymentMethod, "payment_method"))
+    status: Mapped[PaymentStatus] = mapped_column(
+        _enum(PaymentStatus, "payment_status"),
+        default=PaymentStatus.pending,
+        server_default=PaymentStatus.pending.value,
+        index=True,
+    )
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 8))
+    currency: Mapped[str] = mapped_column(String(16))
+    amount_rub: Mapped[Decimal] = mapped_column(MONEY)
+    invoice_url: Mapped[str | None] = mapped_column(Text)
+    external_id: Mapped[str | None] = mapped_column(String(128), index=True)
+    payload: Mapped[str | None] = mapped_column(String(128), index=True)
+    raw: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped[User] = relationship(back_populates="balance_topups", lazy="joined")
 
 
 class Admin(Base):

@@ -86,6 +86,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Обновляем роль после возврата в Telegram WebApp: это важно после выдачи admin-доступа.
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState === "visible") void refresh()
+    }
+    window.addEventListener("focus", sync)
+    document.addEventListener("visibilitychange", sync)
+    return () => {
+      window.removeEventListener("focus", sync)
+      document.removeEventListener("visibilitychange", sync)
+    }
+  }, [refresh])
+
   const value = useMemo<SessionState>(
     () => ({ session, catalog, loading, error, scheme, reload, refresh }),
     [session, catalog, loading, error, scheme, reload, refresh],
