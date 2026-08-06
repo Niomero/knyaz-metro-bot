@@ -1,13 +1,11 @@
 services:
-  # Free-плану Render доступен только Web Service, поэтому бот работает
-  # через webhook. Для Background Worker замените type на "worker",
-  # plan на "starter" и удалите healthCheckPath.
   - type: web
-    name: knyaz-metro-bot
-    runtime: python
+    name: knyaz-uc-store
+    runtime: docker
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: python bot.py
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
     envVars:
       - key: BOT_TOKEN
         sync: false
@@ -15,3 +13,27 @@ services:
         sync: false
       - key: CHANNEL_URL
         sync: false
+      - key: NOTIFY_CHAT_ID
+        value: '5541520395'
+      - key: ADMIN_IDS
+        sync: false
+      - key: CRYPTOBOT_TOKEN
+        sync: false
+      - key: CRYPTOBOT_ASSET
+        value: USDT
+      - key: STARS_RUB_RATE
+        value: '1.7'
+      - key: CRYPTOBOT_RUB_RATE
+        value: '95'
+      - key: PROFIT_MARGIN
+        value: '0.15'
+      - key: DATABASE_URL
+        fromDatabase:
+          name: knyaz-uc-db
+          property: connectionString
+
+databases:
+  - name: knyaz-uc-db
+    plan: free
+    databaseName: knyaz
+    user: knyaz

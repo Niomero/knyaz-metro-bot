@@ -1,0 +1,10 @@
+fastapi==0.141.1
+uvicorn[standard]==0.52.1
+sqlalchemy[asyncio]==2.0.51
+asyncpg==0.31.0
+alembic==1.19.0
+pydantic==2.13.4
+pydantic-settings==2.14.2
+python-telegram-bot[webhooks]==22.8
+httpx==0.28.1
+tzdata==2026.3

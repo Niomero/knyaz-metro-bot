@@ -1,48 +1,46 @@
-# Knyaz Metro Bot
+# Knyaz Metro · PUBG Mobile UC WebApp
 
-Минимальный Telegram-бот: по команде `/start` отправляет сообщение с двумя
-инлайн-кнопками — WebApp и ссылка на канал.
+Премиальный Telegram WebApp-магазин UC для PUBG Mobile: React/Vite frontend, FastAPI backend, PostgreSQL, SQLAlchemy, Alembic, Telegram Stars и CryptoBot.
 
-## Переменные окружения
+## Что внутри
 
-| Переменная | Обязательна | Описание |
-|---|---|---|
-| `BOT_TOKEN` | да | Токен бота от [@BotFather](https://t.me/BotFather) |
-| `WEBAPP_URL` | да | HTTPS-адрес Telegram WebApp |
-| `CHANNEL_URL` | да | Ссылка на Telegram-канал |
-| `WEBHOOK_URL` | нет | Внешний URL сервиса. На Render подставляется автоматически из `RENDER_EXTERNAL_URL` |
-
-## Режимы работы
-
-Бот сам выбирает режим:
-
-- заданы `PORT` и внешний URL (так на Render) → **webhook** на пути `/webhook`,
-  подлинность запросов проверяется заголовком
-  `X-Telegram-Bot-Api-Secret-Token` (секрет = sha256 от `BOT_TOKEN`);
-- иначе → **long polling** (локальная разработка).
-
-Путь намеренно не содержит токен: `:` внутри пути ломается на edge-прокси
-Render, такие запросы не доходят до приложения (HTTP 404).
+- 16 UC-пакетов с единым каталогом цен в `backend/app/catalog.py`.
+- Telegram WebApp auth с проверкой подписи `initData`.
+- Оформление заказа по PUBG UID/никнейму.
+- Оплата Telegram Stars и CryptoBot с идемпотентной обработкой webhook/payment events.
+- Статусы `ожидает оплаты → оплачен → выполняется → выполнен/отменён`.
+- История покупок, профиль и Telegram Premium custom emoji.
+- Админ-панель: статистика, динамика выручки, фильтры, поиск и смена статусов.
+- Уведомления в `NOTIFY_CHAT_ID` при создании заказа, оплате и смене статуса.
+- SPA fallback и Docker/Render-конфигурация.
 
 ## Локальный запуск
 
+Требования: Python 3.12+, Node.js 22+, PostgreSQL 14+.
+
 ```bash
-pip install -r requirements.txt
-export BOT_TOKEN=...
-export WEBAPP_URL=https://...
-export CHANNEL_URL=https://t.me/...
-python bot.py
+cp .env.example .env
+# заполните BOT_TOKEN, WEBAPP_URL, DATABASE_URL и при необходимости CRYPTOBOT_TOKEN
+python -m venv .venv
+. .venv/bin/activate
+pip install -r backend/requirements.txt
+cd frontend && npm install && npm run build && cd ..
+cd backend && alembic upgrade head && cd ..
+FRONTEND_DIST=frontend/dist python -m uvicorn backend.app.main:app --reload --port 10000
 ```
 
-## Деплой на Render
+Для отдельной отладки бота: `python bot.py` с тем же `.env` и без запущенного webhook.
 
-В репозитории есть `render.yaml` (Web Service, free-план). После создания
-сервиса задайте `BOT_TOKEN`, `WEBAPP_URL` и `CHANNEL_URL`.
+Frontend dev server: `cd frontend && npm run dev`; Vite проксирует `/api` на `127.0.0.1:10000`.
 
-Замечания по free-плану: сервис засыпает после 15 минут без трафика и
-просыпается на первом входящем запросе, поэтому первое сообщение после простоя
-может обработаться с задержкой. Постоянно активный процесс — это Background
-Worker, он требует платного плана (`type: worker`, `plan: starter`).
+## Render
 
-Кнопка WebApp работает только в личных чатах с ботом, а `WEBAPP_URL` должен быть
-валидным HTTPS-адресом.
+В репозитории есть `render.yaml`: он создаёт Docker Web Service и PostgreSQL. После подключения репозитория в Render задайте секретные переменные `BOT_TOKEN`, `WEBAPP_URL`, `CHANNEL_URL`, `ADMIN_IDS` (личные Telegram ID администраторов, через запятую) и, если нужна криптооплата, `CRYPTOBOT_TOKEN`. `DATABASE_URL` подставляется из базы blueprint автоматически.
+
+`WEBAPP_URL` должен быть HTTPS-адресом сервиса. После первого deploy откройте `/api/health`, затем запустите бота и проверьте `/start`.
+
+Никогда не коммитьте `.env`, токены GitHub/Render или bot token. Если секрет уже публиковался в чате/логе, его нужно отозвать и выпустить заново.
+
+## API
+
+Документация доступна на `/api/docs`, health check — `/api/health`. WebApp передаёт Telegram `initData` в `Authorization: tma <initData>`.
