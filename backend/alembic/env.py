@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ssl
 from logging.config import fileConfig
 
 from alembic import context
@@ -22,12 +23,19 @@ config.set_main_option("sqlalchemy.url", settings.database_url)
 target_metadata = Base.metadata
 
 
+def _render_ssl_context() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return context
+
+
 def _connect_args() -> dict:
     # Managed Postgres на Render требует TLS; локальная база — нет.
     url = settings.database_url
     if "localhost" in url or "127.0.0.1" in url:
         return {}
-    return {"ssl": True}
+    return {"ssl": _render_ssl_context()}
 
 
 def run_migrations_offline() -> None:
