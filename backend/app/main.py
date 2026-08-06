@@ -13,7 +13,7 @@ from fastapi import APIRouter, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from telegram import Update
+from telegram import BotCommand, MenuButtonWebApp, Update, WebAppInfo
 
 from .config import settings
 from .db import engine
@@ -39,11 +39,30 @@ def webhook_secret() -> str:
 async def lifespan(app: FastAPI):
     bot_app = None
     if settings.bot_token:
-        from .bot import build_application
+        from .bot import build_application, webapp_url
 
         bot_app = build_application()
         await bot_app.initialize()
         app.state.bot_app = bot_app
+
+        # Подключаем WebApp к меню бота и командам при каждом production-startup.
+        try:
+            target = webapp_url()
+            await bot_app.bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text="Открыть магазин", web_app=WebAppInfo(target)
+                )
+            )
+            await bot_app.bot.set_my_commands(
+                [
+                    BotCommand("start", "Открыть магазин"),
+                    BotCommand("shop", "Открыть магазин"),
+                    BotCommand("help", "Помощь"),
+                ]
+            )
+            log.info("Telegram WebApp подключён: %s", target)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("не удалось подключить WebApp к меню бота: %s", exc)
 
         public = settings.public_url
         if public:
