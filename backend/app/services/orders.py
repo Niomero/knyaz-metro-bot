@@ -71,8 +71,12 @@ async def create_order(
     order.user = user
     await stats.on_order_created(session, order)
     await session.commit()
-    spawn(notify.notify_new_order(order))
-    return order
+    # После commit перечитываем связи eagerly, чтобы FastAPI не вызвал
+    # async lazy-load во время response validation (MissingGreenlet).
+    fresh = await get_by_no(session, order.order_no)
+    result = fresh or order
+    spawn(notify.notify_new_order(result))
+    return result
 
 
 async def mark_paid(session: AsyncSession, order: Order, payment: Payment) -> Order:
